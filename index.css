@@ -1,0 +1,21 @@
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  body {
+    @apply bg-black text-slate-100;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  .will-change-transform {
+    will-change: transform;
+  }
+  
+  .content-visibility-auto {
+    content-visibility: auto;
+  }
+}

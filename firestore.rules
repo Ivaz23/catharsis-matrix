@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+             data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() < 100 &&
+             data.createdAt is string && data.createdAt.size() < 50;
+    }
+
+    function isValidCalculation(data) {
+      return data.keys().hasAll(['id', 'timestamp', 'userId']) &&
+             data.id is string && data.id.size() < 50 &&
+             data.timestamp is number &&
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    function isValidFeedback(data) {
+        return data.keys().hasAll(['userId', 'type', 'message', 'timestamp']) &&
+               data.userId == request.auth.uid &&
+               data.type in ['rating', 'issue'] &&
+               data.message is string && data.message.size() <= 1000 &&
+               data.timestamp is number;
+    }
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /feedback/{feedbackId} {
+      allow create: if isAuthenticated() && isValidId(feedbackId) && isValidFeedback(incoming());
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidUser(incoming());
+      allow delete: if isOwner(userId);
+      
+      match /calculations/{calcId} {
+        allow get: if isOwner(userId) && isValidId(calcId) && isValidCalculation(resource.data);
+        allow list: if isOwner(userId);
+        allow create, update: if isOwner(userId) && isValidId(calcId) && isValidCalculation(incoming());
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

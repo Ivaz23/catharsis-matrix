@@ -1,0 +1,5 @@
+{
+  "name": "Remix: Catharsis Matrix",
+  "description": "A professional spiritual portal calculating the Matrix of Destiny and Astrology charts with AI-powered mystical interpretations by Chubuk.",
+  "requestFramePermissions": ["microphone"]
+}

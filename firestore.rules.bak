@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validation Blueprints
+    function isValidUser(data) {
+      return data.uid is string && data.uid == request.auth.uid &&
+             data.email is string && data.email.size() <= 100 &&
+             data.createdAt is string && data.createdAt.size() <= 50;
+    }
+
+    function isValidCalculation(data) {
+      return data.id is string && data.id.size() <= 128 &&
+             data.timestamp is number &&
+             data.userId is string && data.userId == request.auth.uid;
+    }
+
+    // Collections
+    match /feedback/{feedbackId} {
+      allow create: if isSignedIn() && isValidId(feedbackId);
+    }
+
+    match /users/{userId} {
+      // User Profile
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'email'])
+      );
+      allow delete: if false; // Profiles shouldn't be deleted easily
+
+      // Calculations Subcollection
+      match /calculations {
+        // Path-based list check
+        allow list: if isOwner(userId);
+        
+        match /{calcId} {
+          allow get: if isOwner(userId);
+          allow create: if isOwner(userId) && isValidId(calcId) && isValidCalculation(request.resource.data);
+          allow update: if isOwner(userId) && isValidId(calcId) && isValidCalculation(request.resource.data) && (
+             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['analysis', 'astrologyResult', 'tarotReading', 'compatibilityResult'])
+          );
+          allow delete: if isOwner(userId);
+        }
+      }
+    }
+  }
+}
